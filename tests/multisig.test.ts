@@ -267,5 +267,90 @@ describe("Multisig Tests", () => {
     expect(executeResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
     expect(executeResult.events.length).toEqual(2); // one stx_transfer and one print
   });
+
+  it("can submit a SIP-010 transfer transaction", () => {
+    const initializeResult = simnet.callPublicFn(
+      "multisig",
+      "initialize",
+      [
+        Cl.list([
+          Cl.principal(alice),
+          Cl.principal(bob),
+          Cl.principal(charlie),
+        ]),
+        Cl.uint(2),
+      ],
+      deployer
+    );
+
+    expect(initializeResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+
+    const submitResult = simnet.callPublicFn(
+      "multisig",
+      "submit-txn",
+      [Cl.uint(1), Cl.uint(100), Cl.principal(alice), Cl.some(token)],
+      alice
+    );
+
+    expect(submitResult.result).toStrictEqual(Cl.ok(Cl.uint(0)));
+
+    // send some token to the multisig
+    const sendResult = simnet.callPublicFn(
+      "mock-token",
+      "transfer",
+      [Cl.uint(100), Cl.principal(alice), multisig, Cl.none()],
+      alice
+    );
+    expect(sendResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+
+    const balance = simnet.callReadOnlyFn(
+      "mock-token",
+      "get-balance",
+      [multisig],
+      deployer
+    );
+    expect(balance.result).toStrictEqual(Cl.ok(Cl.uint(100)));
+
+    const txnHash = simnet.callReadOnlyFn(
+      "multisig",
+      "hash-txn",
+      [Cl.uint(0)],
+      deployer
+    );
+    assert(txnHash.result.type === "buffer");
+
+    const aliceSignature = signMessageHashRsv({
+      messageHash: txnHash.result.value,
+      privateKey: alicePrivateKey,
+    });
+    const bobSignature = signMessageHashRsv({
+      messageHash: txnHash.result.value,
+      privateKey: bobPrivateKey,
+    });
+
+    const executeResult = simnet.callPublicFn(
+      "multisig",
+      "execute-token-transfer-txn",
+      [
+        Cl.uint(0),
+        token,
+        Cl.list([
+          Cl.bufferFromHex(aliceSignature),
+          Cl.bufferFromHex(bobSignature),
+        ]),
+      ],
+      alice
+    );
+    expect(executeResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+    expect(executeResult.events.length).toEqual(2); // one ft_transfer and one print
+
+    const newBalance = simnet.callReadOnlyFn(
+      "mock-token",
+      "get-balance",
+      [multisig],
+      deployer
+    );
+    expect(newBalance.result).toStrictEqual(Cl.ok(Cl.uint(0)));
+  });
 });
 
