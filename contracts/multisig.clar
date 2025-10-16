@@ -167,8 +167,16 @@
         (msg-hash (buff 32))
         (signature (buff 65))
     )
-    ;; TODO
-    (ok true)
+    (let (
+            ;; Recover the public key from the signature
+            (recovered-pk (unwrap! (secp256k1-recover? msg-hash signature) ERR_NOT_A_SIGNER))
+            ;; Convert the public key to a principal
+            (signer (unwrap! (principal-of? recovered-pk) ERR_NOT_A_SIGNER))
+        )
+        ;; Check if the signer is a signer
+        (asserts! (is-some (index-of (var-get signers) signer)) ERR_NOT_A_SIGNER)
+        (ok signer)
+    )
 )
 
 ;; Private Functions
