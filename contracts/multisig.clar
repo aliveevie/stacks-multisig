@@ -150,8 +150,15 @@
 ;; Hash a transaction
 ;; Returns the hash of the transaction
 (define-read-only (hash-txn (id uint))
-    ;; TODO
-    (ok true)
+    (let (
+            ;; Load the transaction from the transactions map
+            (transaction (unwrap-panic (map-get? transactions { id: id })))
+            ;; Convert the transaction to a raw buffer
+            (msg (unwrap-panic (to-consensus-buff? transaction)))
+        )
+        ;; Hash the transaction
+        (sha256 msg)
+    )
 )
 
 ;; Extract the signer from a signature
