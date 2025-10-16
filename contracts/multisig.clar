@@ -52,8 +52,18 @@
         (new-signers (list 100 principal))
         (min-threshold uint)
     )
-    ;; TODO
-    (ok true)
+    (begin
+        (asserts! (is-eq tx-sender CONTRACT_OWNER) ERR_OWNER_ONLY)
+        (asserts! (is-eq (var-get initialized) false) ERR_ALREADY_INITIALIZED)
+        (asserts! (<= (len new-signers) MAX_SIGNERS) ERR_TOO_MANY_SIGNERS)
+        (asserts! (>= min-threshold MIN_SIGNATURES_REQUIRED)
+            ERR_MIN_THRESHOLD_NOT_MET
+        )
+        (var-set signers new-signers)
+        (var-set threshold min-threshold)
+        (var-set initialized true)
+        (ok true)
+    )
 )
 
 ;; Submit a new transaction to the multisig contract
