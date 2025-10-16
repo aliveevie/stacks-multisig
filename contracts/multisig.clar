@@ -190,6 +190,33 @@
             count: uint,
         })
     )
-    (ok true)
+    (let (
+            (id (get id accumulator))
+            (hash (get hash accumulator))
+            (count (get count accumulator))
+            (signer (extract-signer hash signature))
+        )
+        (if ;; If we got a signer and the signer isn't marked as already having signed this traction
+            (and
+                (is-ok signer)
+                (is-none (map-get? txn-signers {
+                    id: id,
+                    member: (unwrap-panic signer),
+                }))
+            )
+            ;; Mark the signer as having signed this transaction and increment the count
+            ;; of valid signatures we've received
+            (begin
+                (map-set txn-signers {
+                    id: id,
+                    member: (unwrap-panic signer),
+                } { has-signed: true }
+                )
+                (merge accumulator { count: (+ count u1) })
+            )
+            ;; Otherwise return the accumulator unchanged
+            accumulator
+        )
+    )
 )
 
