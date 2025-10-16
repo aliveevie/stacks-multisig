@@ -79,8 +79,43 @@
         (recipient principal)
         (token (optional principal))
     )
-    ;; TODO
-    (ok true)
+    (let ((id (var-get txn-id)))
+        ;; Check if the contract is initialized
+        (asserts! (is-eq (var-get initialized) true) ERR_NOT_INITIALIZED)
+        ;; Check if the sender is a signer
+        (asserts! (is-some (index-of (var-get signers) tx-sender))
+            ERR_NOT_A_SIGNER
+        )
+        ;; Check if the amount is greater than 0
+        (asserts! (> amount u0) ERR_INVALID_AMOUNT)
+        ;; Check if the type is valid (0 for STX transfer, 1 for SIP-010 transfer)
+        (asserts! (or (is-eq type u0) (is-eq type u1)) ERR_INVALID_TX_TYPE)
+        ;; Check if the token is provided for SIP-010 transfers
+        (if (is-eq type u1)
+            (asserts! (is-some token) ERR_NO_TOKEN_CONTRACT_FOR_SIP010_TRANSFER)
+            (asserts! true ERR_UNEXPECTED)
+        )
+        ;; Update the transactions map with the new transaction
+        (map-set transactions { id: id } {
+            type: type,
+            amount: amount,
+            recipient: recipient,
+            token: token,
+            executed: false,
+        })
+        ;; Increment the transaction ID
+        (var-set txn-id (+ id u1))
+        ;; Print the transaction details
+        (print {
+            action: "submit-txn",
+            type: type,
+            amount: amount,
+            recipient: recipient,
+            token: token,
+            submitter: tx-sender,
+        })
+        (ok id)
+    )
 )
 
 ;; Execute a SIP-010 transfer transaction
