@@ -196,5 +196,76 @@ describe("Multisig Tests", () => {
 
     expect(submitResult.result).toStrictEqual(Cl.error(Cl.uint(504)));
   });
+
+  it("can submit a STX transfer transaction", () => {
+    // Initialize the multisig
+    const initializeResult = simnet.callPublicFn(
+      "multisig",
+      "initialize",
+      [
+        Cl.list([
+          Cl.principal(alice),
+          Cl.principal(bob),
+          Cl.principal(charlie),
+        ]),
+        Cl.uint(2),
+      ],
+      deployer
+    );
+    expect(initializeResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+
+    // Submit a transaction
+    const submitResult = simnet.callPublicFn(
+      "multisig",
+      "submit-txn",
+      [Cl.uint(0), Cl.uint(100), Cl.principal(alice), Cl.none()],
+      alice
+    );
+    expect(submitResult.result).toStrictEqual(Cl.ok(Cl.uint(0)));
+
+    // Send money to the multisig so it has STX tokens to transfer later
+    // when the txn is executed
+    const transferResult = simnet.transferSTX(
+      100,
+      multisig.value.toString(),
+      alice
+    );
+    expect(transferResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+
+    // Hash the transaction
+    const txnHash = simnet.callReadOnlyFn(
+      "multisig",
+      "hash-txn",
+      [Cl.uint(0)],
+      deployer
+    );
+    assert(txnHash.result.type === "buffer");
+
+    // Have each signer sign the transaction
+    const aliceSignature = signMessageHashRsv({
+      messageHash: txnHash.result.value,
+      privateKey: alicePrivateKey,
+    });
+    const bobSignature = signMessageHashRsv({
+      messageHash: txnHash.result.value,
+      privateKey: bobPrivateKey,
+    });
+
+    // Execute the transaction
+    const executeResult = simnet.callPublicFn(
+      "multisig",
+      "execute-stx-transfer-txn",
+      [
+        Cl.uint(0),
+        Cl.list([
+          Cl.bufferFromHex(aliceSignature),
+          Cl.bufferFromHex(bobSignature),
+        ]),
+      ],
+      alice
+    );
+    expect(executeResult.result).toStrictEqual(Cl.ok(Cl.bool(true)));
+    expect(executeResult.events.length).toEqual(2); // one stx_transfer and one print
+  });
 });
 
